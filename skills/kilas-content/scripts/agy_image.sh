@@ -18,13 +18,17 @@
 #   ratio: 1:1 | 3:4 | 4:3 | 9:16 | 16:9
 # All subjects go in ONE agy run with one shared style sentence, so the set comes out
 # coherent. Expect 30-60 s per image. Output is always JPEG, at most ~1376 px on the
-# long side. Exit 3 means agy is unavailable: fall back to Unsplash.
+# long side. Exit 3 means agy is unavailable: fall back to Unsplash. Exit 2 with an
+# "unknown driver model" hint: set AGY_MODEL to a name from `agy models`.
+# HTTP 503 "No capacity" comes from the image backend, not the driver. It is transient:
+# wait a few minutes and run again; another AGY_MODEL does not help.
 #
-# Env: AGY_BIN (path to agy), AGY_MODEL (driver model, default gemini-3.8-flash-low;
-# the driver only calls the tool, image quality does not depend on it).
+# Env: AGY_BIN (path to agy), AGY_MODEL (driver model, default gemini-4-neon-low; an id or
+# a display name from `agy models`, such as "Gemini 4 Neon (Low)"). The driver only calls
+# the tool, image quality does not depend on it.
 set -euo pipefail
 
-[ $# -ge 4 ] || { sed -n '2,25p' "$0"; exit 2; }
+[ $# -ge 4 ] || { sed -n '2,30p' "$0"; exit 2; }
 
 AGY="${AGY_BIN:-$(command -v agy || true)}"
 [ -n "$AGY" ] || AGY="$HOME/.local/bin/agy"
@@ -32,9 +36,10 @@ AGY="${AGY_BIN:-$(command -v agy || true)}"
 
 mkdir -p "$1"
 out="$(cd "$1" && pwd)"
-marker="$(mktemp)"; trap 'rm -f "$marker"' EXIT   # only files newer than this run count
+marker="$(mktemp)"; agylog="$(mktemp)"
+trap 'rm -f "$marker" "$agylog"' EXIT   # marker: only files newer than this run count
 ratio="$2"; style="$3"; shift 3
-model="${AGY_MODEL:-gemini-3.8-flash-low}"
+model="${AGY_MODEL:-gemini-4-neon-low}"
 
 case "$ratio" in
   1:1)  words="1:1 square" ;;
@@ -66,7 +71,14 @@ When done, reply with the saved paths only."
 
 echo "agy: ${#paths[@]} image(s), ratio $ratio, driver $model -> $out" >&2
 "$AGY" -p "$prompt" --add-dir "$out" --dangerously-skip-permissions --sandbox \
-  --model "$model" --print-timeout 12m >&2 || echo "agy exited non-zero; checking files anyway" >&2
+  --model "$model" --print-timeout 12m 2>&1 | tee "$agylog" >&2 || echo "agy exited non-zero; checking files anyway" >&2
+if grep -qiE 'invalid model selection|not recognized as a known model' "$agylog"; then
+  echo "agy does not know the driver model '$model'. Run 'agy models' and set AGY_MODEL to one of its names (id or display name)." >&2
+  exit 2
+fi
+if grep -qiE 'HTTP 503|No capacity' "$agylog"; then
+  echo "note: the image backend answered HTTP 503 (no capacity). This is transient: wait a few minutes and run again." >&2
+fi
 
 missing=0
 for p in "${paths[@]}"; do
