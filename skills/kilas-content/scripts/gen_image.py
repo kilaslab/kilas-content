@@ -197,7 +197,7 @@ def run_agy(outdir, ratio, style, subjects):
                        capture_output=True, text=True)
     sys.stderr.write(r.stderr[-2000:])
     files = [ln.split("\t")[0] for ln in r.stdout.splitlines() if ln.strip() and not ln.startswith("MISSING")]
-    model = os.environ.get("AGY_MODEL", "gemini-3.8-flash-low") + " + generate_image"
+    model = os.environ.get("AGY_MODEL", "gemini-4-neon-low") + " + generate_image"
     entries, ok = [], 0
     for i, subject in enumerate(subjects):
         f = next((x for x in files if x.endswith(f"-{i + 1}.jpg")), None)
