@@ -26,6 +26,29 @@ Publishing is the owner's step. When the owner explicitly says to post a specifi
 8. Open the profile, confirm the newest post and its caption, record the link in
    `publish.md`, set the brief status to `terbit`.
 
+## Aside (`aside repl`, tested 2026-12-08)
+
+Use this when the owner asks for Aside. `aside guide repl` holds the API.
+
+- Find the signed-in profile first: `aside host profiles --host local`, then open the brand's
+  profile page with `--profile <id>` and look for "Edit profile". A profile that shows "Log in"
+  is the wrong one.
+- Each one-shot `aside repl --file` command has its own session folder, removed when the command
+  ends, and `setInputFiles` refuses a path outside it. Write the slides into that folder from
+  base64 in the script. Then upload, set the 4:5 crop and click "Next" to the caption screen in
+  the same command. If the files are gone before that, "Next" on the Crop screen does nothing.
+- A tab opened with `openTab()` closes with the command. Attach the dialog's tab again in each
+  later command (`listBrowserTabs()` then `attachBrowserTab()`).
+- Refs change with every snapshot. Read the ref from a fresh snapshot of `[role="dialog"]` in the
+  same command that clicks it.
+- Caption: click the textbox, then `keyboard.insertText()` per line and `Enter` between lines.
+- Alt text: `locator('input[aria-label="Alt text"]').nth(N).fill(text)`, then read all values back.
+- Each "Share to" switch opens a second dialog ("Stop sharing to ...?"). A snapshot limited to the
+  first `[role="dialog"]` does not show it. List every dialog after each switch and choose
+  "Don't share this post".
+- After "Share", wait for "Your post has been shared", then read the caption and alt text back
+  from the live post.
+
 ## Before any post on a brand's account
 
 `python3 <skill>/scripts/gate.py <item> require post --platform <name>` exits 0 and you have
